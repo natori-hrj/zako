@@ -1,7 +1,7 @@
 package zako
 
 import (
-	"context"
+	"errors"
 	"io"
 	"net/http"
 	"unicode/utf8"
@@ -15,29 +15,29 @@ const (
 // Handler handles a request and returns the response that Zako will send.
 type Handler func(*Request) Response
 
-// Request is the HTTP request seen by a managed Handler.
-type Request struct {
-	request *http.Request
-}
-
-// Context returns the original HTTP request context.
-func (r *Request) Context() context.Context { return r.request.Context() }
-
-// Method returns the request's HTTP method.
-func (r *Request) Method() string { return r.request.Method }
-
-// PathValue returns the value of a named ServeMux wildcard.
-func (r *Request) PathValue(name string) string { return r.request.PathValue(name) }
-
 // Response is a response prepared for a managed Handler. Its zero value is invalid.
 type Response struct {
-	body   string
-	isText bool
+	body    string
+	isText  bool
+	failure inputError
 }
 
 // Text returns a plain-text response. Invalid UTF-8 or text larger than 1 MiB
 // produces a generic HTTP 500 when the response is sent.
 func Text(body string) Response { return Response{body: body, isText: true} }
+
+type inputError int
+
+func (e inputError) Error() string { return http.StatusText(int(e)) }
+
+// Failure returns a generic response for a recognized Zako input error.
+// Other errors, including nil, produce a generic HTTP 500.
+func Failure(err error) Response {
+	if failure, ok := errors.AsType[inputError](err); ok {
+		return Response{failure: failure}
+	}
+	return Response{failure: inputError(http.StatusInternalServerError)}
+}
 
 func (h Handler) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Context().Err() != nil {
@@ -65,7 +65,14 @@ func (h Handler) prepareResponse(r *http.Request) (status int, body string) {
 		}
 	}()
 
-	response := h(&Request{request: r})
+	state := &bodyState{}
+	response := h(&Request{request: r, body: state})
+	if failure := state.err(); failure != nil {
+		response = Failure(failure)
+	}
+	if response.failure != 0 {
+		return int(response.failure), response.failure.Error() + "\n"
+	}
 	if !response.isText || len(response.body) > maxTextBytes || !utf8.ValidString(response.body) {
 		return status, body
 	}
