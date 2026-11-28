@@ -57,7 +57,7 @@ func (z *Zako) HandleHTTP(method, pathPattern string, h http.Handler) {
 }
 
 func (z *Zako) register(method, pathPattern string, h http.Handler) {
-	if !validMethod(method) {
+	if !validHTTPToken(method) {
 		panic("zako: invalid HTTP method")
 	}
 	if !strings.HasPrefix(pathPattern, "/") {
@@ -66,11 +66,11 @@ func (z *Zako) register(method, pathPattern string, h http.Handler) {
 	z.mux.Handle(method+" "+pathPattern, h)
 }
 
-func validMethod(method string) bool {
-	if method == "" {
+func validHTTPToken(token string) bool {
+	if token == "" {
 		return false
 	}
-	for _, char := range method {
+	for _, char := range token {
 		switch {
 		case 'A' <= char && char <= 'Z', 'a' <= char && char <= 'z', '0' <= char && char <= '9':
 		case strings.ContainsRune("!#$%&'*+-.^_`|~", char):

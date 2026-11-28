@@ -57,6 +57,64 @@ limits, content type, `nosniff`, or panic recovery to them. Registration
 rejects nil interfaces and nil `http.HandlerFunc` values. For other typed nil
 handlers, the caller must ensure `ServeHTTP` works on the nil receiver.
 
+## Managed responses
+
+```go
+type greeting struct {
+    Name string `json:"name"`
+}
+
+app.Post("/greeting", func(r *zako.Request) zako.Response {
+    input, err := zako.ReadJSON[greeting](r)
+    if err != nil {
+        return zako.Failure(err)
+    }
+    return zako.JSON(input).WithStatus(http.StatusCreated).
+        WithHeader("Cache-Control", "no-store")
+})
+app.Delete("/greeting", func(r *zako.Request) zako.Response {
+    return zako.Empty(http.StatusNoContent)
+})
+```
+
+`JSON` uses Go's `encoding/json/v2` and defaults to `200`, `application/json`
+and `nosniff`. Nil interfaces and pointers encode as `null`; nil and empty
+ordinary maps and slices encode as objects and arrays, respectively. Response
+`null` is allowed independently of `ReadJSON`'s input rule.
+
+`Text` and `JSON` limit the outgoing body to **1 MiB** of encoded bytes. JSON
+is serialized before commitment, only when needed. Invalid UTF-8, unsupported
+values, default numeric encodings of NaN or infinity, cycles, and failed or
+invalid custom marshaling produce a generic `500` without a partial body or
+the rejected response's headers. This size check does not limit the memory
+or time used by serialization. A JSON response retains its input for each
+serialization, without deep-copying maps, slices or pointers; callers must
+keep referenced data and custom marshalers safe for concurrent use.
+
+Final statuses must be `200`–`599`. Use `Empty` for `204`, `205` and `304`;
+even `Text("")` is a body-bearing response. `Empty` sends no body or
+`Content-Type`, keeps `nosniff`, and leaves `Content-Length` to `net/http`.
+HEAD body suppression is handled by `net/http`. `Failure` keeps its
+classified status; attempting to change it makes that response invalid.
+
+`WithStatus` and `WithHeader` derive independent responses. `WithHeader` sets
+one field value, replacing a previous value for that field irrespective of
+name case. Names must be ASCII HTTP tokens. Values allow spaces, horizontal
+tabs, visible ASCII, and bytes `0x80`–`0xff`; other controls and DEL are
+invalid. The following names are reserved, case-insensitively:
+
+- Representation and server metadata: `Content-Type`, `Content-Encoding`,
+  `X-Content-Type-Options`, `Date`.
+- Framing and connection control: `Content-Length`, `Transfer-Encoding`,
+  `Connection`, `Trailer`, `Upgrade`, `Keep-Alive`, `Proxy-Connection`, `TE`,
+  `HTTP2-Settings`.
+
+Invalid modifiers produce a generic `500` even after further modification.
+Syntactic checks do not enforce application policies for fields such as
+cookies, CORS or authentication. A sticky request-body failure replaces the
+returned managed response before JSON serialization and discards its custom
+headers. `HandleHTTP` has no managed response validation or size limit.
+
 ## Managed request input
 
 `r.Query()` returns newly parsed `url.Values`, preserving repeated keys. An
