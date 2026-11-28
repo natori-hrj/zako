@@ -9,13 +9,23 @@ Be a zako. Not a security incident.
 Zako is a small web framework with a straightforward path from request to
 response. The Go implementation has no external dependencies. The repository
 can host implementations in other languages, but **only Go is available today**.
-Zako is in pre-release development; v0.1.0 has not been published.
-See the [draft changelog](CHANGELOG.md) and [MIT license](LICENSE).
+This guide targets the first Go release, v0.1.0. See the
+[changelog](CHANGELOG.md) and [MIT license](LICENSE).
 
 ## Quick start
 
 Requires **Go 1.27.2 or later**. Use the latest security-patched version in a
 [supported Go series](https://go.dev/doc/devel/release#policy).
+
+To use the tagged release, run this from your Go module:
+
+```sh
+go get github.com/natori-hrj/zako/go@v0.1.0
+```
+
+Save the hello program below as `main.go` and run `go run .`.
+
+### Run hello from a checkout
 
 From the root of a checkout, run:
 

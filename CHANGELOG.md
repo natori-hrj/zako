@@ -1,8 +1,8 @@
 # Changelog
 
-## v0.1.0 — Draft, not released
+## v0.1.0 — 2026-11-28
 
-The first release is planned for the Go module `github.com/natori-hrj/zako/go`.
+First release of the Go module `github.com/natori-hrj/zako/go`.
 
 ### Added
 
