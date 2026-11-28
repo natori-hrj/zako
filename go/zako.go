@@ -5,10 +5,12 @@ import (
 	"strings"
 )
 
+// Zako is an HTTP application. Create it with New; its zero value is not usable.
 type Zako struct {
 	mux *http.ServeMux
 }
 
+// New creates an HTTP application with no routes.
 func New() *Zako {
 	return &Zako{
 		mux: http.NewServeMux(),
@@ -81,6 +83,8 @@ func validHTTPToken(token string) bool {
 	return true
 }
 
+// ServeHTTP dispatches the request to a registered route. Use Run or RunContext
+// to serve with managed server settings and Host validation.
 func (z *Zako) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	z.mux.ServeHTTP(w, r)
 }
