@@ -10,6 +10,7 @@ Zako is a small web framework with a straightforward path from request to
 response. The Go implementation has no external dependencies. The repository
 can host implementations in other languages, but **only Go is available today**.
 Zako is in pre-release development; v0.1.0 has not been published.
+See the [draft changelog](CHANGELOG.md) and [MIT license](LICENSE).
 
 ## Quick start
 
