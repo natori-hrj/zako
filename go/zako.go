@@ -1,6 +1,9 @@
 package zako
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
 type Zako struct {
 	mux *http.ServeMux
@@ -12,8 +15,14 @@ func New() *Zako {
 	}
 }
 
-func (z *Zako) Get(path string, handler http.HandlerFunc) {
-	z.mux.HandleFunc("GET "+path, handler)
+func (z *Zako) Get(path string, handler Handler) {
+	if !strings.HasPrefix(path, "/") {
+		panic("zako: route pattern must start with /")
+	}
+	if handler == nil {
+		panic("zako: nil handler")
+	}
+	z.mux.HandleFunc("GET "+path, handler.serveHTTP)
 }
 
 func (z *Zako) ServeHTTP(w http.ResponseWriter, r *http.Request) {

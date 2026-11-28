@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -16,8 +15,8 @@ func main() {
 func newServer() *http.Server {
 	app := zako.New()
 
-	app.Get("/hello", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, "hello, zako!")
+	app.Get("/hello", func(r *zako.Request) zako.Response {
+		return zako.Text("hello, zako!")
 	})
 
 	return &http.Server{
