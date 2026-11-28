@@ -57,6 +57,62 @@ limits, content type, `nosniff`, or panic recovery to them. Registration
 rejects nil interfaces and nil `http.HandlerFunc` values. For other typed nil
 handlers, the caller must ensure `ServeHTTP` works on the nil receiver.
 
+## Managed request input
+
+`r.Query()` returns newly parsed `url.Values`, preserving repeated keys. An
+invalid query returns an error and no partial values; return `zako.Failure(err)`
+to send a generic `400`. An ignored query error does not affect the response.
+`r.HeaderValues(name)` returns a copy of all values, or `nil` if absent. Header
+values, including forwarding headers, are not trusted identity information.
+
+```go
+app.Post("/text", func(r *zako.Request) zako.Response {
+    body, err := r.ReadBody()
+    if err != nil {
+        return zako.Failure(err)
+    }
+    return zako.Text(fmt.Sprintf("received %d bytes", len(body)))
+})
+
+type greeting struct {
+    Name string `json:"name"`
+}
+app.Post("/greeting", func(r *zako.Request) zako.Response {
+    input, err := zako.ReadJSON[greeting](r)
+    if err != nil {
+        return zako.Failure(err)
+    }
+    return zako.Text("hello, " + input.Name)
+})
+```
+
+`ReadBody` and `ReadJSON` share one attempt per request, including across
+copies of `Request`. The body limit is **1 MiB**; the reader consumes at most
+one extra byte to detect overflow. `Content-Encoding` must be absent or one
+`identity` value; empty, repeated, comma-separated and compressed encodings are
+rejected. Use `Request` only during the handler call. Concurrent attempts do
+not read twice, and the handler must wait for all calls before returning.
+
+`ReadJSON` requires exactly one `Content-Type: application/json` header, with
+no parameters or one `charset=UTF-8` parameter. It checks media type and
+encoding, then body size, then JSON. It uses Go's `encoding/json/v2` to reject
+top-level `null`, invalid UTF-8, duplicates and trailing data. Ordinary structs
+reject unknown members and match names case-sensitively. Maps, custom
+decoders and struct tag overrides do not have the same schema guarantees.
+Decoding errors return the zero value; required fields and business validation
+are the application's responsibility.
+
+`Failure` sends generic text without error details. Invalid input is `400`,
+body overflow `413`, unsupported media or encoding `415`, and identifiable
+read timeouts with a live request `408`. Internal, unknown and nil errors
+produce `500`. JSON conversion errors without identifiable public error
+information also produce `500`. An actual request cancellation aborts the response.
+Ignoring a body or JSON failure does not allow a successful managed response:
+the first read failure is retained, and a retry after a successful read is
+misuse (`500`). This does not undo work the handler has already performed.
+The limit applies only to these read APIs; `HandleHTTP`, unread bodies, prior
+middleware reads, Go allocations and handler runtime are outside that limit.
+
 ## Run the hello example
 
 The example uses managed startup:
@@ -87,9 +143,9 @@ the server.
 `Run` and `RunContext` bind only to IPv4 loopback at `127.0.0.1:3000` by default.
 A bind error is returned without trying another port. The read-header, read,
 write, and idle timeouts are 5s, 10s, 10s, and 60s, respectively, and
-`MaxHeaderBytes` is 1 MiB. These are `net/http` settings: they do not impose
-request body size, handler execution time, concurrency, or memory limits.
-Zako does not impose an incoming body size limit.
+`MaxHeaderBytes` is 1 MiB. These `net/http` settings do not impose request
+body size, handler execution time, concurrency, or memory limits. The managed
+read API limit applies independently of server startup.
 
 Managed startup checks the effective request Host (`r.Host`) before routing,
 including for `OPTIONS *`. The defaults allow `127.0.0.1:3000` and
