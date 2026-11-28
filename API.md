@@ -58,6 +58,9 @@ wildcards and precedence. Invalid or conflicting registrations panic at
 registration. `HandleHTTP` rejects a nil interface or nil `http.HandlerFunc`;
 other typed nil handlers must be callable with their nil receiver.
 
+Zako requires modern `net/http.ServeMux` routing semantics. Do not set
+`GODEBUG=httpmuxgo121=1`; legacy mode is outside Zako’s routing contract.
+
 ## Managed request
 
 | API | Behavior |
