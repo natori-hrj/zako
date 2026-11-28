@@ -1,0 +1,70 @@
+name: Go CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: local
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  quality:
+    name: Go quality (${{ matrix.track }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [minimum, stable]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the minimum Go version
+        if: matrix.track == 'minimum'
+        id: minimum
+        run: |
+          version=$(awk '$1 == "go" { print $2; exit }' go/go.mod)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a Go patch version in the go directive of go/go.mod." >&2
+            exit 1
+          fi
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ steps.minimum.outputs.version || 'stable' }}
+          check-latest: ${{ matrix.track == 'stable' }}
+          cache: false
+      - name: Verify Go version
+        env:
+          MINIMUM_GO: ${{ steps.minimum.outputs.version }}
+        run: |
+          go version
+          if [[ -n "$MINIMUM_GO" && "$(go env GOVERSION)" != "go$MINIMUM_GO" ]]; then
+            echo "Expected Go $MINIMUM_GO for the minimum-version job." >&2
+            exit 1
+          fi
+      - name: Check Go formatting
+        run: |
+          unformatted=$(gofmt -l go)
+          if [[ -n "$unformatted" ]]; then
+            printf 'Files that need gofmt:\n%s\n' "$unformatted" >&2
+            exit 1
+          fi
+      - name: Run Go quality gates
+        run: |
+          go -C go test -count=1 ./...
+          go -C go test -race -count=1 ./...
+          go -C go vet ./...
+          go -C go build ./...
+          go -C go test -cover ./...
