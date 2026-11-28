@@ -29,9 +29,9 @@ the private report so they have time to investigate and prepare a fix.
 
 ## Supported versions
 
-Zako is in pre-release development and has no stable or LTS releases. The latest
-commit on `main` is the target for security investigation and fixes. Support for
-older commits or future versions is not guaranteed.
+v0.1.0 is the first public Go release. Zako does not offer long-term support
+(LTS). Security investigation and fixes target the latest public Go release
+and `main`. Fixes for older releases or commits are not guaranteed.
 
 ## Go security updates
 
