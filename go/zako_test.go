@@ -1,7 +1,6 @@
 package zako
 
 import (
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,8 +12,8 @@ import (
 func TestRouting(t *testing.T) {
 	app := New()
 
-	app.Get("/hello", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, "hello, zako!")
+	app.Get("/hello", func(r *Request) Response {
+		return Text("hello, zako!")
 	})
 
 	tests := []struct {

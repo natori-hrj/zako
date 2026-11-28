@@ -12,13 +12,24 @@ The Go module is `github.com/natori-hrj/zako/go`.
 
 - Create a `*zako.Zako` with `zako.New()` before use. The zero value is not ready
   to use.
-- Register a route with `app.Get(path, handler)`, where `handler` is an
-  `http.HandlerFunc`. Zako registers the `"GET " + path` pattern with
+- Register a route with `app.Get(path, handler)`, where `handler` is a
+  `func(*zako.Request) zako.Response`. Zako registers the `"GET " + path` pattern with
   [`http.ServeMux`](https://pkg.go.dev/net/http#ServeMux). Matching follows the
-  standard mux rules, including wildcards and trailing slashes. Invalid or
-  conflicting patterns panic at registration.
+  standard mux rules, including wildcards and trailing slashes. Patterns must
+  start with `/`; invalid or conflicting patterns panic at registration.
 - Use `app` as an `http.Handler`, for example as the `Handler` of an
-  `http.Server`. `app.ServeHTTP` delegates to the mux.
+  `http.Server`. The handler returns a response and Zako writes it.
+
+```go
+app := zako.New()
+app.Get("/hello", func(r *zako.Request) zako.Response {
+    return zako.Text("hello, zako!")
+})
+```
+
+`Text` sends UTF-8 plain text with `X-Content-Type-Options: nosniff`. Invalid
+UTF-8, text larger than 1 MiB, and a zero-value `Response` produce a generic
+`500 Internal Server Error`.
 
 A GET route also matches HEAD. When served over HTTP, a HEAD response has no
 body. For example, with only `/hello` registered, `GET /unknown` returns
